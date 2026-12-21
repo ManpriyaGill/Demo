@@ -1,79 +1,68 @@
 # CLAUDE.md
 
-## Project facts (discovered, not assumed)
+Plain Java project for low-level design (LLD) practice. No build tool, framework or third-party library.
 
-| Item | Value | Source |
-|---|---|---|
-| Build tool | Gradle wrapper 9.9.4, Groovy DSL | `build.gradle`, `gradle/wrapper/gradle-wrapper.properties` |
-| Java | **17** via Gradle toolchain (local JDKs: 17 and 21; `java` on PATH is 21) | `build.gradle` |
-| Spring Boot | 4.2.1 (dependency-management plugin 1.1.7) | `build.gradle` |
-| Dependencies | `spring-boot-starter` only (no web, data, or validation starters) | `build.gradle` |
-| Tests | `spring-boot-starter-test` 4.2.1 resolves to: **JUnit Jupiter 6.1.3** (JUnit 6, same `org.junit.jupiter.api` package), Mockito 5.24 (+ `mockito-junit-jupiter`), AssertJ 3.27, Awaitility 4.3, Hamcrest 3, JsonPath, JSONassert | `./gradlew dependencies --configuration testRuntimeClasspath` |
-| Base package | `com.example.demo` (`DemoApplication`) | `src/main/java` |
-| Existing tests | `DemoApplicationTests.contextLoads()` only | `src/test/java` |
-| Formatter / linter | None configured (no Spotless, Checkstyle, or `.editorconfig`). Match existing style: 4-space indent, Initializr layout | |
-| Git | Repository was **not** a git repo when configured. Run `git init && git add -A && git commit -m baseline` first so diffs and reviews work | |
-
-**Verified:** `./gradlew build` succeeded on 2026-12-21 (1 test, 0 failures).
-
-**Unknown or unverified:**
-- If you use Awaitility, use it only to wait for an outcome with a timeout, never as a stand-in for sleeping. Prefer latches or barriers and an injected `Clock`.
-- The web starter name in Boot 4.x (`spring-boot-starter-web` vs `spring-boot-starter-webmvc`). Check before adding, and ask first.
-
-Code must compile on **Java 17**. Records, sealed types, switch expressions, text blocks, and `instanceof` patterns are fine. Do not use Java 21-only features (pattern matching in `switch`, record patterns, sequenced collections, virtual threads).
+## Project facts
+- **Java 17** language level (`javac --release 17`). No Java 21-only features: pattern matching in `switch`, record patterns, sequenced collections, virtual threads.
+- Sources in `src/`, tests in `test/`. `src/Main.java` is the entry point.
+- Put each problem in its own package (for example `src/parkinglot/`, `test/parkinglot/`).
 
 ## Commands
-
 ```bash
-./gradlew test                                   # all tests
-./gradlew test --tests 'com.example.demo.FooTest' # one class
-./gradlew test --tests '*FooTest.shouldX*'        # one method (pattern)
-./gradlew build                                  # compile + test + jar
-./gradlew compileJava compileTestJava            # fast compile check
-./gradlew bootRun                                # run the app
+./test.sh    # compile everything and run all *Test classes
 ```
-Test reports: `build/reports/tests/test/index.html`.
 
-## Architecture conventions
-
-- Package by feature under `com.example.demo` (for example `com.example.demo.order`), split into layers: `controller` → `service` → `repository`, with `domain` models. Do not create layers the task doesn't need.
-- No persistence dependency exists. Default to an in-memory repository behind an interface (thread-safe, e.g. `ConcurrentHashMap`) unless the task requires otherwise.
-- Domain objects enforce their own invariants. Prefer immutable value types (records) where they fit.
-- Controllers stay thin: map requests and responses and delegate to services. No business logic in controllers.
-- Map domain exceptions to HTTP status codes in one place (`@RestControllerAdvice`) once a web layer exists.
+## Tests
+- JUnit, Mockito and AssertJ are **not** available. A test is a class named `*Test` with a `main` method that uses `assert` and throws on failure.
+- Never use `Thread.sleep` or the real clock. Use `Clock.fixed` or a mutable test clock, latches or barriers, and bounded waits.
 
 ## Engineering rules
+- Inspect existing code before editing. 4-space indent.
+- Constructor injection with `final` fields.
+- Small focused classes. Add an interface only for a real abstraction. No speculative extension points.
+- Domain objects enforce their own invariants. Prefer records for immutable values.
+- Validate inputs, throw specific exceptions, never swallow them. `Optional` for return values only.
+- Inject `java.time.Clock` wherever time matters. Never call `now()` without it in business logic.
+- State what is shared and how it is guarded. Prefer `java.util.concurrent` and atomic operations over check-then-act.
+- Ask before adding a dependency or build tool, or doing anything destructive. Never overwrite user work.
 
-- **Inspect relevant existing code before editing.** Follow the existing Java and Spring conventions.
-- Use **constructor injection** (final fields, single constructor, no `@Autowired` on fields). Never use field injection.
-- SOLID, focused classes, small methods, meaningful names.
-- Add an interface only when it is a real abstraction: multiple implementations, a test seam, or a port to infrastructure. Don't add one per class by reflex.
-- Validate inputs at boundaries. Fail fast with specific exceptions. Never swallow exceptions. Handle `null` deliberately (`Objects.requireNonNull`, `Optional` for return values only).
-- **Time:** never call `Instant.now()`, `LocalDateTime.now()`, or `System.currentTimeMillis()` in business logic. Inject `java.time.Clock` and expose it as a `@Bean Clock clock() { return Clock.systemUTC(); }`.
-- **Concurrency:** state what is shared and how it is guarded. Prefer `java.util.concurrent` primitives and atomic operations (`compute`, `merge`) over check-then-act.
-- **Tests:** never use `Thread.sleep`. Use `Clock.fixed` or a mutable test clock, `CountDownLatch`/`CyclicBarrier`, or controlled executors. Tests must be deterministic.
-- No overengineering and no speculative extension points. **Ask before adding any dependency** or making destructive changes (deleting files, `git reset`, `git checkout --`, `rm`).
-- Never overwrite or delete user work.
-- Explain important design decisions and trade-offs briefly in your report, not in verbose comments.
+## LLD approach
+Follow these steps in order for each problem.
+
+1. **Nouns and verbs.** Nouns become classes (`Vehicle`, `Slot`, `Ticket`). Verbs become methods (`park`, `unpark`, `pay`).
+2. **Relationships.** Has-a (a `ParkingLot` has `Floor`s), is-a (a `Car` is a `Vehicle`), and one-to-many. Prefer has-a unless is-a is clearly true.
+3. **Interfaces on what will change,** according to the requirements: pricing, allocation, notification, storage.
+4. **Models first.** Plain classes, enums and records, with validation.
+5. **One service per use case area,** with dependencies injected through the constructor.
+6. **Concurrency and errors.** Name the shared state and protect it. Throw clear custom exceptions for bad input.
+7. **Demo and test.** `Main` or tests run every use case, including failure paths.
+
+## Design patterns
+Start with the simplest code that works. Use a pattern only when a stated requirement needs it.
+
+| Signal in the requirements | Pattern |
+|---|---|
+| Interchangeable algorithms (ordering, pricing, matching) | Strategy |
+| Behavior depends on lifecycle state (vending machine, order) | State |
+| Several parties react to an event (notifications) | Observer |
+| Choosing which implementation to create from input | Factory |
+| Many optional construction parameters | Builder |
+| A request passes through ordered checks or handlers | Chain of Responsibility |
+| Actions need undo, queueing or logging | Command |
+| Optional behaviors that stack (toppings, add-ons) | Decorator |
+| Storage that may be swapped | Repository |
+
+- Before applying one, say which requirement calls for it and what the simpler alternative costs.
+- Avoid Singleton; create one instance in `Main` and pass it in.
+- An enum, `switch` or lambda is often enough. Don't add a class hierarchy for two fixed cases.
+- At most two or three patterns per problem is a good guide.
 
 ## Workflow
+1. Non-trivial task: `/design` first, with no edits.
+2. `/implement` in small compiling increments, running `./test.sh` after each.
+3. `/review-diff` before declaring done.
+- Never claim tests passed unless you ran them in this session.
+- Interview time-boxing: design in about 10 minutes, get a tested working slice, then add edge cases. State remaining risks.
 
-1. For non-trivial tasks, **plan first** (`/plan`). No edits during planning.
-2. Implement in small, compiling increments (`/implement`). Run the relevant tests after each step.
-3. Inspect `git diff` (or `git status` plus the changed files if git is not initialized) and report what changed.
-4. **Never claim tests passed unless you ran them in this session.** Quote the actual result, and say so if you could not run them.
-5. Review with `/review` before declaring done.
-
-Interview time-boxing: plan in about 10 min, build a working vertical slice with tests first, then add edge cases. State the remaining risks honestly.
-
-## When to delegate to subagents (`.claude/agents/`)
-
-Use these subagents automatically, without waiting for the user to name them. This is a standing request from the user.
-
-- `backend-architect`: use for non-trivial design questions (class design, API contracts, concurrency). Read-only.
-- `java-implementer`: use to implement an approved plan.
-- `test-engineer`: use after implementation to find coverage gaps and write deterministic tests.
-- `code-reviewer`: use for an independent, read-only review before declaring work done.
-- Give each agent the requirements and decisions so far; it cannot rely on the chat history.
-- Don't spawn agents for trivial tasks. Do small edits, single-file fixes, and questions inline.
-- Never let multiple agents edit the same files at once. Only one writing agent at a time. Read-only agents may run in parallel.
+## Subagents
+Work inline by default, since each agent starts cold. Use `code-reviewer` automatically for the final review. Use the others when the user asks or through a skill that names them. Give each one the requirements and decisions so far. Only one agent edits files at a time.

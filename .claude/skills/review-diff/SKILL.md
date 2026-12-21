@@ -1,6 +1,6 @@
 ---
-name: review
-description: Independent review of the current diff. Runs the code-reviewer and test-engineer subagents in read-only mode, consolidates their findings by severity, and recommends fixes without changing any code.
+name: review-diff
+description: Independent review of the current diff. Runs the code-reviewer and test-reviewer subagents, consolidates their findings by severity, and recommends fixes without changing any code.
 ---
 
 # Review
@@ -11,9 +11,9 @@ Review the current changes. $ARGUMENTS
 
 ## Steps
 1. Check the scope with `git status` and `git diff --stat`. If the directory is not a git repository, list the files changed in this session and pass them to the agents.
-2. In parallel (both are read-only for this task):
+2. In parallel :
    - Ask the **`code-reviewer`** subagent to review the current diff and its surrounding code.
-   - Ask the **`test-engineer`** subagent to **identify** missing or weak tests for the diff in read-only mode, without writing any tests.
+   - Ask the **`test-reviewer`** subagent to identify missing or weak tests, naming the changed files.
 3. **Consolidate** the findings: remove duplicates, verify each claim against the code, and drop anything you cannot substantiate.
 4. **Present** the results by severity:
    - **Critical:** bugs, data loss, security issues
