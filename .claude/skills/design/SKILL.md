@@ -13,7 +13,7 @@ Produce an implementation plan for the task: $ARGUMENTS
 1. **Understand the task.** Restate the goal and list explicit acceptance criteria.
 2. **Inspect relevant code.** Read `CLAUDE.md`, `test.sh` and the related packages and tests. Note the existing conventions to follow.
 3. **Ambiguities.** List them. Ask the user **only** when an answer would materially change the design. Otherwise state a reasonable assumption and continue.
-4. **Design.** For a non-trivial design, delegate to the `backend-architect` subagent and then condense its output. Cover:
+4. **Design.** Cover:
    - Classes and interfaces with their responsibilities (layers only as needed). Interfaces only where meaningful.
    - Data structures and public APIs.
    - Error handling and validation points, plus `Clock` injection if time is involved.

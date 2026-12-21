@@ -65,4 +65,4 @@ Start with the simplest code that works. Use a pattern only when a stated requir
 - Interview time-boxing: design in about 10 minutes, get a tested working slice, then add edge cases. State remaining risks.
 
 ## Subagents
-Work inline by default, since each agent starts cold. Use `code-reviewer` automatically for the final review. Use the others when the user asks or through a skill that names them. Give each one the requirements and decisions so far. Only one agent edits files at a time.
+Do not use subagents. Do all work in the main chat.
